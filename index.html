@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cifrar dashboard</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif;background:#eef1f6;color:#1b1f3b;padding:32px 16px}
+main{max-width:520px;margin:auto;background:#fff;border:1px solid #d5dbe6;border-radius:10px;padding:28px}
+h1{font-size:24px;margin:0 0 8px}p{margin:0 0 18px}label{display:block;font-weight:600;margin:18px 0 6px}
+input{width:100%;padding:11px;font:inherit;border:1px solid #8b95aa;border-radius:6px;background:#fff;color:inherit}
+button{font:inherit;font-weight:600;padding:11px 16px;border-radius:6px;border:1px solid #1f4e8c;cursor:pointer;background:#fff;color:#1f4e8c}
+#go{width:100%;margin-top:22px;background:#1f4e8c;color:#fff}button:disabled{opacity:.6;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}#st{margin:16px 0 0;font-weight:600;min-height:1.5em}.bad{color:#b3261e}.ok{color:#1b6e3c}
+small{color:#4d566c;display:block;margin-top:6px}
+</style></head><body><main>
+<h1>Cifrar dashboard</h1><p>Todo ocurre en esta computadora. Ni el archivo ni la clave se envían a ningún lado.</p>
+<label for="f">1. Tu dashboard sin cifrar (HTML)</label><input id="f" type="file" accept=".html,.htm">
+<label for="k">2. Clave de acceso</label><input id="k" type="text" autocomplete="off" spellcheck="false">
+<div class="row"><button id="gen" type="button">Generar clave segura</button><button id="cp" type="button">Copiar clave</button></div>
+<small>Mínimo 16 caracteres. Guárdala: si se pierde, el archivo cifrado no se puede abrir.</small>
+<button id="go" type="button">Cifrar y descargar index.html</button><p id="st" role="status"></p>
+</main>
+<script type="text/plain" id="tpl"><!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Acceso</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;font:16px/1.5 system-ui,"Segoe UI",Arial,sans-serif;background:#e9edf4;color:#1b1f3b}form{width:100%;max-width:360px;background:#fff;border:1px solid #d5dbe6;border-radius:10px;padding:26px}h1{font-size:22px;margin:0 0 16px}label{display:block;font-weight:600;margin-bottom:6px}input,button{width:100%;font:inherit;padding:11px;border-radius:6px}input{border:1px solid #8b95aa}button{margin-top:14px;border:0;background:#1f4e8c;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.6}p{margin:12px 0 0;min-height:1.5em;color:#b3261e}</style></head>
+<body><form id="a"><h1>Acceso restringido</h1><label for="c">Clave</label><input id="c" type="password" autocomplete="current-password" autofocus required><button id="b">Entrar</button><p id="m" role="status"></p></form>
+<script type="text/plain" id="d">@@DATA@@<\/script>
+<script>(function(){var $=function(i){return document.getElementById(i)};$('a').addEventListener('submit',async function(e){e.preventDefault();$('b').disabled=true;$('m').textContent='Abriendo…';var h;
+try{var s=atob($('d').textContent.trim()),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);s=null;
+var q=await crypto.subtle.importKey('raw',new TextEncoder().encode($('c').value.trim()),'PBKDF2',false,['deriveKey']);
+var k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:u.slice(0,16),iterations:1000000},q,{name:'AES-GCM',length:256},false,['decrypt']);
+var z=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(16,28)},k,u.subarray(28));
+h=await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+catch(x){$('b').disabled=false;$('m').textContent=x&&x.name==='OperationError'?'Clave incorrecta.':'No se pudo abrir. Actualiza tu navegador e intenta otra vez.';$('c').select();return}
+document.open();document.write(h);document.close()})})();<\/script></body></html></script>
+<script>
+(function(){
+const $=i=>document.getElementById(i);const say=(t,c)=>{$('st').textContent=t;$('st').className=c||''};
+$('gen').onclick=()=>{const A='abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';let o='';while(o.length<24){const b=crypto.getRandomValues(new Uint8Array(1))[0];if(b<A.length*4)o+=A[b%A.length]}$('k').value=o.match(/.{6}/g).join('-')};
+$('cp').onclick=async()=>{if(!$('k').value)return say('Primero escribe o genera una clave.','bad');try{await navigator.clipboard.writeText($('k').value.trim());say('Clave copiada.','ok')}catch(e){$('k').select();say('Selecciónala y cópiala con Cmd + C.')}};
+$('go').onclick=async()=>{
+ const f=$('f').files[0],p=$('k').value.trim();
+ if(!f)return say('Elige el archivo HTML.','bad');if(f.size<1000)return say('Ese archivo está vacío. Elige el dashboard original.','bad');
+ if(p.length<16)return say('La clave debe tener al menos 16 caracteres.','bad');
+ $('go').disabled=true;say('Cifrando…');
+ try{
+  if((await f.text()).includes('id="d">')&&(await f.slice(0,600).text()).includes('<title>Acceso</title>'))throw new Error('Ese archivo ya está cifrado. Elige el original.');
+  const z=await new Response(f.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  const q=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveKey']);
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:1000000},q,{name:'AES-GCM',length:256},false,['encrypt']);
+  const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,z);
+  const url=await new Promise((r,j)=>{const x=new FileReader();x.onload=()=>r(x.result);x.onerror=j;x.readAsDataURL(new Blob([salt,iv,c]))});
+  const t=$('tpl').textContent.replace(/<\\\/script>/g,'</'+'script>').split('@@DATA@@');
+  const out=new Blob([t[0],url.slice(url.indexOf(',')+1),t[1]],{type:'text/html'});
+  const mb=(out.size/1048576).toFixed(1);
+  const a=document.createElement('a');a.href=URL.createObjectURL(out);a.download='index.html';document.body.append(a);a.click();a.remove();
+  say('Listo: index.html cifrado, '+mb+' MB.'+(out.size>25*1048576?' Pasa de 25 MB: súbelo con GitHub Desktop.':''),'ok');
+ }catch(e){say(e.message||'No se pudo cifrar.','bad')}
+ $('go').disabled=false};
+})();
+</script></body></html>
